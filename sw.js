@@ -11,7 +11,8 @@ const fromCache = new Set();      // stranice otvorene iz kopije: i ostatak im d
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
-  await Promise.all(APP.map(async (u) => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw new Error(u + ' ' + r.status); await c.put(new URL(u, self.registration.scope).href, r); }));
+  await Promise.all(APP.map(async (u) => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) { if (/^(fonts|vendor)\/|\.(png|svg|webmanifest)$/.test(u)) return; throw new Error(u + ' ' + r.status); } // bez fonta ili ikone app i dalje radi
+    await c.put(new URL(u, self.registration.scope).href, r); }));
   const l = await caches.open(LIBS);
   await Promise.all(FB.map((u) => l.add(new Request(u, { mode: 'cors' })).catch(() => {}))); // nije nužno za instalaciju
   await self.skipWaiting();
