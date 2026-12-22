@@ -155,7 +155,7 @@ function saveData(){
 }
 
 /* ───────── UI STATE (po uređaju) ───────── */
-let viewingWeekKey=null, justToggled=null, justAdded=null, dragging=false, pendingRemote=false, cloudReady=false;
+let selDay='', viewingWeekKey=null, justToggled=null, justAdded=null, dragging=false, pendingRemote=false, cloudReady=false;
 let sortables=[];
 const dayPrio={};             // prioritet za quick-add po danu
 const tabUI={};               // filter/sort/search po listi
@@ -191,7 +191,7 @@ function whereLabel(r){
   if(r.kind==='hp')return'Hitno';
   if(r.kind==='day')return shortDay(dateFromDk(r.dk));
   if(r.kind==='archive')return'Arhiva';
-  if(r.kind==='pin')return'📌 Dashboard lista';
+  if(r.kind==='pin')return'Zakačeno';
   if(r.kind==='item'){const t=tabById(r.tabId);return t?splitName(t.name).label:'';}
   return'';
 }
@@ -250,29 +250,37 @@ function route(){
 function go(h){if(location.hash===h)renderAll();else location.hash=h;}
 let lastView='';
 function viewKey(r){return r.v+'/'+(r.id||'')+'/'+(r.sub||'');}
-window.addEventListener('hashchange',()=>{const r=route();const k=viewKey(r);if(k!==lastView)window.scrollTo({top:0});renderAll();});
+window.addEventListener('hashchange',()=>{if(viewKey(route())===lastView){NAV.cur=location.hash||'#/';NAV.stack[NAV.stack.length-1]=NAV.cur;renderAll();}else navigate(renderAll);});
 
 /* ───────── RENDER ───────── */
+// dok podaci iz oblaka ne stignu, prikazuje se kostur stranice (i ništa se ne može slučajno prebrisati)
+function appReady(){return LOCAL_MODE||cloudReady;}
+function skeletonHTML(){return`<div class="skel" aria-busy="true"><i class="sk-h"></i><i class="sk-r"></i><div><i></i><i></i></div>${navigator.onLine?'':'<p>Nema interneta, a ovaj uređaj još nema spremljene podatke. Spoji se jednom i Planner će nakon toga raditi i offline.</p>'}</div>`;}
+function viewHTML(r){
+  if(r.v==='history')return viewHistory();
+  if(r.v==='tab')return viewTab(tabById(r.id));
+  if(r.v==='web')return viewWeb(r.cat);
+  if(r.v==='notes')return viewNotes();
+  if(r.v==='note')return viewNote(noteById(r.id));
+  if(VIEWS[r.v])return VIEWS[r.v].render(r);
+  return viewDash();
+}
 function renderAll(){
   if(!$('#app').classList.contains('ready'))return;
   const a=document.activeElement;const fk=a&&a.dataset?(a.dataset.fk||null):null;let selS=null,selE=null;try{if((fk||(a&&a.dataset&&a.dataset.bind))&&a.selectionStart!=null){selS=a.selectionStart;selE=a.selectionEnd;}}catch(e){}
   const bindKey=a&&a.dataset&&a.dataset.bind?a.dataset.bind+'|'+a.dataset.path:null;
   const r=route();
-  if(r.v==='tab'&&!tabById(r.id)){location.hash='#/';return;}
-  if(r.v==='note'&&!noteById(r.id)){location.hash='#/notes';return;}
+  if(appReady()&&r.v==='tab'&&!tabById(r.id)){location.hash='#/';return;}
+  if(appReady()&&r.v==='note'&&!noteById(r.id)){location.hash='#/notes';return;}
   if(r.v==='dash'&&r.hl){const f=findTask(r.hl);if(f&&f.kind==='day')viewingWeekKey=f.wk===getCurrentWeekKey()?null:f.wk;}
   if(typeof beforeRender==='function')beforeRender(r);
   renderShell(r);
   const v=$('#view');
-  const k=viewKey(r);
-  if(k!==lastView){v.style.animation='none';void v.offsetWidth;v.style.animation='';lastView=k;}
-  if(r.v==='dash')v.innerHTML=viewDash();
-  else if(r.v==='history')v.innerHTML=viewHistory();
-  else if(r.v==='tab')v.innerHTML=viewTab(tabById(r.id));
-  else if(r.v==='web')v.innerHTML=viewWeb(r.cat);
-  else if(r.v==='notes')v.innerHTML=viewNotes();
-  else if(r.v==='note')v.innerHTML=viewNote(noteById(r.id));
-  else if(VIEWS[r.v])v.innerHTML=VIEWS[r.v].render(r);
+  const k=viewKey(r);const html=appReady()?viewHTML(r):skeletonHTML();
+  document.documentElement.dataset.sec=r.v;paintThemeColor();
+  if(k!==lastView){v.innerHTML=html;lastView=k;if(!HAS_VT){v.style.animation='none';void v.offsetWidth;v.style.animation='';}}
+  else flip(v,()=>morph(v,html));
+  if(!appReady()){updateBadges();return;}
   initSortables(r);
   if(VIEWS[r.v]&&VIEWS[r.v].after)VIEWS[r.v].after(r);
   $$('#view textarea.grow').forEach(autoGrow);
@@ -298,16 +306,17 @@ function renderShell(r){
   const hpOpen=state.highPriority.filter(t=>!t.done).length;
   const navTabs=todoTabs().map(t=>{const n=splitName(t.name);const c=openCount(t.id);
     return`<a class="nav-item${r.v==='tab'&&r.id===t.id?' active':''}" href="#/tab/${encodeURIComponent(t.id)}" data-tab="${esc(t.id)}">
-      <span class="emo">${esc(n.emo||'📁')}</span><span>${esc(n.label)}</span>
+      <span class="emo">${esc(n.emo||'📁')}</span><span class="nav-txt">${esc(n.label)}</span>
       <button class="nav-edit" data-act="tabEdit" data-id="${esc(t.id)}" title="Uredi listu" aria-label="Uredi listu">${icon('edit')}</button>
       ${c?`<span class="count">${c}</span>`:''}</a>`;}).join('');
   const navNotes=sortedNotes().slice(0,12).map(n=>{const st=noteStats(n);const nm=splitName(noteName(n));
     return`<a class="nav-item${r.v==='note'&&r.id===n.id?' active':''}" href="#/note/${encodeURIComponent(n.id)}"><span class="emo">${nm.emo?esc(nm.emo):icon('note')}</span><span class="nav-txt">${esc(nm.label)}</span>${st.total?`<span class="count">${st.done}/${st.total}</span>`:''}</a>`;}).join('');
   const switcher=sharedPlanners.length?`<label class="pswitch">${icon('users')}<select data-change="plannerSwitch" aria-label="Odaberi planner"><option value="">Moj planner</option>${sharedPlanners.map(p=>`<option value="${esc(p.uid)}" ${window._fbActiveUid&&window._fbActiveUid()===p.uid?'selected':''}>${esc(p.ownerName||p.ownerEmail)}</option>`).join('')}</select></label>`:'';
-  $('#sidebar').innerHTML=`
-    <div class="brand"><div class="brand-mark">${icon('check')}</div><b>Planner</b></div>
+  morph($('#sidebar'),`
+    <div class="brand"><div class="brand-mark">${icon('check')}</div><b>Planner</b><span class="brand-tools"><button class="ibtn" data-act="undo" title="Poništi zadnju promjenu (Ctrl+Z)" aria-label="Poništi" id="undoDesk">${icon('undo')}</button><button class="ibtn" data-act="notif" title="Podsjetnici" aria-label="Podsjetnici" id="bellDesk">${icon('bell')}</button></span></div>
+    <button class="omni" data-act="palette">${icon('search')}<span>Traži ili dodaj</span><kbd>${/Mac/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button>
     <div class="nav-scroll">
-      <a class="nav-item${r.v==='dash'?' active':''}" href="#/"><span class="emo">${icon('home')}</span><span>Dashboard</span>${hpOpen?`<span class="count hot">${hpOpen}</span>`:''}</a>
+      <a class="nav-item${r.v==='dash'?' active':''}" href="#/"><span class="emo">${icon('home')}</span><span>Početna</span>${hpOpen?`<span class="count hot">${hpOpen}</span>`:''}</a>
       <a class="nav-item${r.v==='history'?' active':''}" href="#/history"><span class="emo">${icon('history')}</span><span>Povijest</span></a>
       <a class="nav-item${r.v==='web'?' active':''}" href="#/web"><span class="emo">${icon('globe')}</span><span>Web stranice</span>${state.bookmarks.length?`<span class="count">${state.bookmarks.length}</span>`:''}</a>
       ${typeof sectionsNav==='function'?sectionsNav(r):''}
@@ -328,24 +337,24 @@ function renderShell(r){
         <div class="who"><b>${esc(user.name||'Korisnik')}</b><small>${esc(user.email||(LOCAL_MODE?'Lokalni način':''))}</small></div>
         <button class="ibtn" data-act="logout" title="Odjava">${icon('logout')}</button>
       </div>
-    </div>`;
-  $('#deskTools').innerHTML=`<button class="ibtn" data-act="undo" title="Poništi zadnju promjenu (Ctrl+Z)" id="undoDesk">${icon('undo')}</button><button class="ibtn" data-act="notif" title="Podsjetnici" id="bellDesk">${icon('bell')}</button>
-    <button class="ibtn" data-act="quickAdd" title="Brzo dodaj (N)">${icon('plus')}</button>`;
-  $('#topbar').innerHTML=`<a class="brand" href="#/" style="text-decoration:none"><div class="brand-mark">${icon('check')}</div><b>Planner</b></a>
+    </div>`);
+  morph($('#topbar'),`<a class="brand" href="#/" style="text-decoration:none"><div class="brand-mark">${icon('check')}</div><b>Planner</b></a>
     <span class="sync" id="syncTop"><span class="dot"></span><span class="txt">…</span></span>
-    <button class="ibtn" data-act="undo" id="undoTop" aria-label="Poništi">${icon('undo')}</button><button class="ibtn" data-act="notif" id="bellTop" aria-label="Podsjetnici">${icon('bell')}</button>
-    <button class="ibtn" data-act="account" aria-label="Račun"><span class="avatar" style="width:28px;height:28px">${user.photo?`<img src="${esc(user.photo)}" alt="" referrerpolicy="no-referrer">`:esc((user.name||'?')[0])}</span></button>`;
+    <button class="ibtn" data-act="palette" aria-label="Traži">${icon('search')}</button><button class="ibtn" data-act="undo" id="undoTop" aria-label="Poništi">${icon('undo')}</button><button class="ibtn" data-act="notif" id="bellTop" aria-label="Podsjetnici">${icon('bell')}</button>
+    <button class="ibtn" data-act="account" aria-label="Račun"><span class="avatar" style="width:28px;height:28px">${user.photo?`<img src="${esc(user.photo)}" alt="" referrerpolicy="no-referrer">`:esc((user.name||'?')[0])}</span></button>`);
   const isTab=r.v==='tab';
-  $('#bottomNav').innerHTML=`
-    <a href="#/" class="${r.v==='dash'?'on':''}">${icon('home')}Početna</a>
+  const more=['history','web','kuharica','jelovnik','smocnica','kokteli','diy','izleti'].includes(r.v);
+  const bi=r.v==='dash'?0:isTab?1:r.v==='notes'||r.v==='note'?2:r.v==='kids'?3:4;
+  morph($('#bottomNav'),`<span class="bn-ind" style="--i:${bi}"></span>
+    <a href="#/" class="${bi===0?'on':''}">${icon('home')}Početna</a>
     <button data-act="lists" class="${isTab?'on':''}">${icon('list')}Liste</button>
-    <a href="#/notes" class="${r.v==='notes'||r.v==='note'?'on':''}">${icon('note')}Notes</a>
-    <a href="#/kids" class="${r.v==='kids'?'on':''}">${icon('kids')}Kids</a>
-    <button data-act="more" class="${['history','web','kuharica','kokteli','diy','izleti'].includes(r.v)?'on':''}">${icon('grid')}Više</button>`;
+    <a href="#/notes" class="${bi===2?'on':''}">${icon('note')}Notes</a>
+    <a href="#/kids" class="${bi===3?'on':''}">${icon('kids')}Kids</a>
+    <button data-act="more" class="${more?'on':''}">${icon('grid')}Više</button>`);
   paintSync();
 }
 let syncState={type:'syncing',text:'Učitavam…'};
-function setSyncStatus(type,text){syncState={type,text};paintSync();}
+function setSyncStatus(type,text){if(type==='syncing'&&!navigator.onLine&&!LOCAL_MODE){type='offline';text='Offline, spremljeno na uređaju';}syncState={type,text};paintSync();}
 window.setSyncStatus=setSyncStatus;
 function paintSync(){['#syncSide','#syncTop'].forEach(s=>{const el=$(s);if(!el)return;el.className='sync '+syncState.type;el.title=syncState.text;el.querySelector('.txt').textContent=syncState.text;});}
 function updateBadges(){
@@ -391,7 +400,7 @@ function taskHTML(t,o={}){
       ${ck.length&&!o.compact?`<ul class="subchecks">${ck.map(c=>`<li class="${c.d?'done':''}"><button class="sc" data-act="subTog" data-id="${esc(t.id)}" data-c="${esc(c.id)}" aria-label="Označi">${icon('check')}</button><span>${linkify(c.x)}</span></li>`).join('')}</ul>`:''}
     </div>
     <div class="task-actions">
-      ${o.kind==='item'?`<button class="ibtn ibtn-accent" data-act="pin" data-t="item" data-id="${esc(t.id)}" title="Na dashboard listu (prioritet, rok, podsjetnik)">📌</button>`:''}
+      ${o.kind==='item'?`<button class="ibtn ibtn-accent" data-act="pin" data-t="item" data-id="${esc(t.id)}" title="Zakači na početnu (prioritet, rok, podsjetnik)">📌</button>`:''}
       ${o.send?`<button class="ibtn ibtn-accent" data-act="send" data-id="${esc(t.id)}" title="Pošalji na To Do listu">${icon('pin')}</button>`:''}
       <button class="ibtn" data-act="edit" data-id="${esc(t.id)}" title="Uredi">${icon('edit')}</button>
       <button class="ibtn ibtn-danger" data-act="del" data-id="${esc(t.id)}" title="Obriši">${icon('trash')}</button>
@@ -401,95 +410,67 @@ function taskHTML(t,o={}){
 
 /* ═════════ DASHBOARD ═════════ */
 function greet(){const h=new Date().getHours();return h<5?'Laku noć':h<12?'Dobro jutro':h<18?'Dobar dan':'Dobra večer';}
+const MONTH_GEN=['siječnja','veljače','ožujka','travnja','svibnja','lipnja','srpnja','kolovoza','rujna','listopada','studenoga','prosinca'];
 function viewDash(){
-  const cur=getCurrentWeekKey();
-  const wkData=weekTasks(cur);
-  const all=wkData.flatMap(d=>d.tasks);const done=all.filter(t=>t.done).length;
-  const todayD=wkData.find(d=>isToday(d.d));const todayTasks=todayD?todayD.tasks:[];
-  const todayOpen=todayTasks.filter(t=>!t.done).length;
-  const hpOpen=state.highPriority.filter(t=>!t.done).length;
-  const rem=reminders();
-  const pct=all.length?done/all.length:0;const C=2*Math.PI*15.5;
-  const first=(user.name||'').split(' ')[0];
-  const d=new Date();
-  const hpDone=state.highPriority.filter(t=>t.done).length;
+  const cur=getCurrentWeekKey();const wkData=weekTasks(cur);
+  const tdk=formatDateKey(today());if(!wkData.some(d=>d.dk===selDay))selDay=tdk;
+  const open=(wkData.find(d=>d.dk===tdk)||{tasks:[]}).tasks.filter(t=>!t.done).length;
+  const hpOpen=state.highPriority.filter(t=>!t.done).length,hpDone=state.highPriority.length-hpOpen;
+  const d=new Date();const first=(user.name||'').split(' ')[0];const hasPins=(state.pins||[]).length>0;
+  const eat=mealsOf(localISO(today())).map(mealName);
+  const say=open?`Danas te ${open===1?'čeka':plural(open,'čeka','čekaju','čeka')} ${open} ${plural(open,'zadatak','zadatka','zadataka')}`:'Danas nema otvorenih zadataka';
   return`
-  <section class="hero">
-    <div class="hero-top">
-      <div>
-        <h1>${greet()}${first?`, ${esc(first)}`:''} 👋</h1>
-        <div class="sub">${DAY_NAMES[dayIdx(d)]}, ${d.getDate()}. ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}. · ${todayOpen?`danas te čeka ${todayOpen} ${todayOpen===1?'zadatak':todayOpen<5?'zadatka':'zadataka'}`:'danas nema otvorenih zadataka'}</div>
-      </div>
-    </div>
-    <div class="stats">
-      <a class="stat" href="#hpCard" data-act="scrollTo" data-target="hpCard"><div class="ico ico-urgent">${icon('flame')}</div><div><div class="num">${hpOpen}</div><div class="lbl">Hitno otvoreno</div></div></a>
-      <a class="stat" href="#agendaCard" data-act="scrollTo" data-target="agendaCard"><div class="ico ico-accent">${icon('today')}</div><div><div class="num">${todayOpen}<small style="font-size:.9rem;color:var(--text-3)">/${todayTasks.length}</small></div><div class="lbl">Danas</div></div></a>
-      <a class="stat" href="#boardCard" data-act="scrollTo" data-target="boardCard"><svg class="ring" viewBox="0 0 36 36"><circle class="bgc" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}"/></svg><div><div class="num">${Math.round(pct*100)}%</div><div class="lbl">Tjedan · ${done}/${all.length}</div></div></a>
-      <button class="stat" data-act="notif"><div class="ico ico-warn">${icon('bell')}</div><div><div class="num">${rem.due.length}${rem.soon.length?`<small style="font-size:.9rem;color:var(--text-3)"> +${rem.soon.length}</small>`:''}</div><div class="lbl">Podsjetnici</div></div></button>
-    </div>
-  </section>
-  ${typeof dashExtra==='function'?dashExtra():''}
-
+  <header class="today-head">
+    <h1>${DAY_NAMES[dayIdx(d)]}, ${d.getDate()}. ${MONTH_GEN[d.getMonth()]}</h1>
+    <p>${greet()}${first&&!LOCAL_MODE?`, ${esc(first)}`:''}. ${esc(say)}.${eat.length?` Na jelovniku: ${esc(eat.join(', '))}.`:''}</p>
+  </header>
+  ${ribbonHTML(wkData)}
   <div class="dash-grid">
+    ${dayPanelHTML(wkData.find(x=>x.dk===selDay),cur)}
     <section class="card card-urgent" id="hpCard">
-      <div class="card-head">
-        <h2>${icon('flame')} Hitno</h2><span class="pill pill-urgent">Prioritet</span>
-        <span class="spacer"></span>
-        ${hpDone?`<button class="btn btn-ghost btn-sm" data-act="archiveHp" title="Premjesti završene u povijest">${icon('archive')}Arhiviraj ${hpDone}</button>`:''}
-      </div>
+      <div class="card-head"><h2>${icon('flame')} Hitno</h2>${hpOpen?`<span class="num-tag">${hpOpen}</span>`:''}<span class="spacer"></span>
+        ${hpDone?`<button class="btn btn-ghost btn-sm" data-act="archiveHp" title="Premjesti završene u povijest">${icon('archive')}Arhiviraj ${hpDone}</button>`:''}</div>
       <div class="card-body">
-        <ul class="tasks" id="hpList" data-empty="Nema hitnih stavki 🎉">${state.highPriority.map(t=>taskHTML(t,{kind:'hp'})).join('')}</ul>
-        <div class="add-row">
-          <input class="input" id="hpInput" data-fk="hp" data-enter="addHp" placeholder="Dodaj hitnu stavku… (zalijepi i link)" autocomplete="off">
-          <button class="btn btn-primary" data-act="addHp">${icon('plus')}<span>Dodaj</span></button>
-        </div>
-        <div style="font-size:.76rem;color:var(--text-3);margin-top:8px">Povuci ${icon('grip','')} za promjenu redoslijeda — gore je najvažnije.</div>
+        <ul class="tasks" id="hpList" data-empty="Ništa hitno. Povuci ovdje ono što ne smije čekati.">${state.highPriority.map(t=>taskHTML(t,{kind:'hp'})).join('')}</ul>
+        <div class="add-line">${icon('plus')}<input id="hpInput" data-fk="hp" data-enter="addHp" placeholder="Dodaj hitnu stavku" autocomplete="off" enterkeyhint="done"><button class="go" data-act="addHp" aria-label="Dodaj">${icon('arrowR')}</button></div>
       </div>
-    </section>
-
-    <section class="card" id="agendaCard">
-      <div class="card-head">
-        <h2>${icon('calendar')} Ovaj tjedan</h2><span class="pill pill-week">${formatWeekRange(mondayFromKey(cur))}</span>
-        <span class="spacer"></span>
-        <a class="link-btn" href="#/history">${icon('history')}Povijest ${icon('arrowR')}</a>
-      </div>
-      <div class="card-body">${agendaHTML(wkData)}</div>
     </section>
   </div>
-
+  ${hasPins?pinsDashCard():''}
+  ${dashExtra()}
   <section class="card" id="boardCard">
-    <div class="card-head">
-      <h2>${icon('layers')} Tjedni plan</h2>
-      <span class="pill ${viewingWeekKey&&viewingWeekKey!==cur?'':'pill-week'}">${viewingWeekKey&&viewingWeekKey!==cur?'Odabrani tjedan':'Ovaj tjedan'}</span>
-      <span class="spacer"></span>
-      ${gcalBoardBtn()}${boardNavHTML()}
-    </div>
+    <div class="card-head"><h2>Tjedni plan</h2><span class="spacer"></span>${gcalBoardBtn()}${boardNavHTML()}</div>
+    <div class="card-body"><div class="board-wrap"><div class="board" id="board">${boardHTML()}</div></div></div>
+  </section>
+  ${hasPins?'':`<button class="pin-empty" data-act="pinPick">${icon('pin')}<span><b>Zakači nešto na početnu</b><small>Bilješku, listu, projekt, recept ili izlet koji želiš imati na oku.</small></span></button>`}`;
+}
+// stavke s lista kojima rok pada na dan
+function dueItems(dk){const out=[];todoTabs().forEach(tab=>(state.items[tab.id]||[]).forEach(it=>{if(it.due&&!it.todoId&&formatDateKey(fromInputDate(it.due))===dk)out.push({it,tab});}));return out;}
+function ribbonHTML(wkData){
+  const i=wkData.findIndex(x=>x.dk===selDay);
+  return`<nav class="ribbon" aria-label="Ovaj tjedan"><span class="rib-ind" style="--i:${i}"></span>
+    ${wkData.map(({d,dk,tasks})=>{const due=dueItems(dk);const all=[...tasks,...due.map(x=>x.it)];const op=all.filter(t=>!t.done).length;const m=mealsOf(localISO(d))[0];
+      return`<button class="rib${isToday(d)?' today':''}${dk===selDay?' on':''}${isPast(d)&&!isToday(d)?' past':''}" data-act="selDay" data-dk="${dk}" aria-pressed="${dk===selDay}" aria-label="${DAY_NAMES[dayIdx(d)]} ${formatDayLabel(d)}, ${op} otvoreno">
+        <span class="rib-d">${DAY_SHORT[dayIdx(d)]}</span><b>${d.getDate()}</b>
+        <span class="rib-dots">${all.slice(0,5).map(t=>`<i class="${t.done?'d':''}${t.priority==='high'?' h':''}"></i>`).join('')}</span>
+        <span class="rib-meal">${m?esc(mealName(m)):''}</span></button>`;}).join('')}
+  </nav>`;
+}
+function dayPanelHTML(day,wk){
+  const{d,dk,tasks}=day;const td=isToday(d);const due=dueItems(dk);const evs=gcalEventsFor(wk,d);const iso=localISO(d);
+  const done=tasks.filter(t=>t.done).length;const meals=mealsOf(iso);
+  return`<section class="card day-panel" id="agendaCard">
+    <div class="card-head"><h2>${td?'Danas':DAY_NAMES[dayIdx(d)]}</h2>${tasks.length?`<span class="num-tag">${done}/${tasks.length}</span>`:''}<span class="spacer"></span>
+      <button class="ibtn" data-act="dayMenu" data-wk="${wk}" data-dk="${dk}" title="Opcije dana" aria-label="Opcije dana">${icon('more')}</button></div>
     <div class="card-body">
-      <div class="board-wrap"><div class="board" id="board">${boardHTML()}</div></div>
-      <div style="font-size:.76rem;color:var(--text-3);margin-top:4px">Povuci zadatak gore/dolje za prioritet ili na drugi dan. Klik na zadatak otvara uređivanje.</div>
+      ${tasks.length?`<div class="bar day-bar"><i style="width:${Math.round(done/tasks.length*100)}%"></i></div>`:''}
+      ${evs.length?`<div class="gevs">${evs.map(gcalEvHTML).join('')}</div>`:''}
+      <ul class="tasks day-list" data-wk="${wk}" data-dk="${dk}" data-empty="${td?'Danas nema zadataka.':'Slobodan dan.'}">${tasks.map(t=>taskHTML(t,{kind:'day',prioChip:true})).join('')}</ul>
+      ${due.length?`<ul class="tasks">${due.map(x=>{const n=splitName(x.tab.name);return taskHTML(x.it,{kind:'item',drag:false,compact:true,tabChip:`<a class="chip" href="#/tab/${encodeURIComponent(x.tab.id)}/${encodeURIComponent(x.it.id)}">${icon('folder')}${esc(n.label)}</a>`});}).join('')}</ul>`:''}
+      <div class="add-line day-add-l day-add">${icon('plus')}<input data-fk="dp-${dk}" data-enter="addDay" data-wk="${wk}" data-dk="${dk}" placeholder="Dodaj zadatak, npr. u 18h nazvati majstora" autocomplete="off" enterkeyhint="done" aria-label="Dodaj zadatak"><button class="go" data-act="addDay" data-wk="${wk}" data-dk="${dk}" aria-label="Dodaj">${icon('arrowR')}</button></div>
+      <div class="day-meals">${meals.map(m=>`<button class="dm-row${m.done?' done':''}" data-act="mealOpen" data-id="${esc(m.id)}" data-d="${iso}">${icon('meal')}<span>${esc(mealName(m))}</span><small>${esc(MSLOT[m.s]||'')}</small></button>`).join('')||`<a class="dm-row empty-m" href="#/jelovnik">${icon('meal')}<span>${td?'Što je danas za jelo?':'Jelovnik je prazan'}</span><small>Isplaniraj</small></a>`}</div>
     </div>
   </section>`;
-}
-function agendaHTML(wkData){
-  const items=[];
-  todoTabs().forEach(tab=>(state.items[tab.id]||[]).forEach(it=>{if(it.due&&!it.todoId){const dk=formatDateKey(fromInputDate(it.due));items.push({dk,it,tab});}}));
-  let out='',shown=0,freeDays=[];
-  wkData.forEach(({d,dk,tasks})=>{
-    const extra=items.filter(x=>x.dk===dk);
-    const td=isToday(d);
-    const evs=gcalEventsFor(getCurrentWeekKey(),d);
-    if(!tasks.length&&!extra.length&&!evs.length){if(!td){freeDays.push(DAY_SHORT[dayIdx(d)]);return;}}
-    shown++;
-    const open=tasks.filter(t=>!t.done).length;
-    out+=`<div class="agenda-day${td?' today':''}${isPast(d)&&!td?' past':''}">
-      <div class="agenda-head">${td?'Danas':DAY_NAMES[dayIdx(d)]} <span class="d">${formatDayLabel(d)}</span><span class="cnt">${tasks.length?`${tasks.length-open}/${tasks.length} gotovo`:''}</span></div>
-      ${evs.length?`<div class="gevs">${evs.map(gcalEvHTML).join('')}</div>`:''}
-      ${tasks.length||extra.length?`<ul class="tasks">${tasks.map(t=>taskHTML(t,{kind:'day',drag:false,prioChip:true})).join('')}${extra.map(x=>{const n=splitName(x.tab.name);return taskHTML(x.it,{kind:'item',drag:false,compact:true,tabChip:`<a class="chip" href="#/tab/${encodeURIComponent(x.tab.id)}/${encodeURIComponent(x.it.id)}">${icon('folder')}${esc(n.emo)} ${esc(n.label)} · rok</a>`});}).join('')}</ul>`:`<div class="agenda-free">Ništa planirano — dodaj u tjednom planu ispod.</div>`}
-    </div>`;
-  });
-  if(!shown)out=`<div class="empty"><span class="big">🗓️</span>Ovaj tjedan još nema zadataka.<br>Dodaj ih u tjednom planu ispod.</div>`;
-  if(freeDays.length&&shown)out+=`<div class="agenda-rest">Slobodno: ${freeDays.join(', ')}</div>`;
-  return out;
 }
 function boardNavHTML(){
   const wk=viewingWeekKey||getCurrentWeekKey();const mon=mondayFromKey(wk);const isCur=wk===getCurrentWeekKey();
@@ -559,7 +540,7 @@ function viewHistory(){
       :`<div class="card empty" style="padding:40px"><span class="big">🗂️</span>${q?'Ništa ne odgovara pretrazi.':'Završene hitne stavke pojavit će se ovdje.'}</div>`;
   }
   return`
-  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Dashboard</a><h1>Povijest</h1><p>Prošli tjedni i završene hitne stavke.</p></div></div>
+  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Početna</a><h1>Povijest</h1><p>Prošli tjedni i završene hitne stavke.</p></div></div>
   <div class="list-tools">
     <div class="seg"><button class="${histMode==='weeks'?'on':''}" data-act="histMode" data-m="weeks">${icon('calendar')}Tjedni (${weeks.length})</button><button class="${histMode==='hp'?'on':''}" data-act="histMode" data-m="hp">${icon('flame')}Hitno završeno (${archive.length})</button></div>
     <span class="spacer"></span>
@@ -579,7 +560,7 @@ function viewTab(tab){
   else if(tab.sort==='due'){vis=[...vis].sort((a,b)=>(a.done-b.done)||((a.due||'9999').localeCompare(b.due||'9999')));}
   return`
   <div class="page-head">
-    <div><a class="crumb" href="#/">${icon('chevL')}Dashboard</a><h1><span class="emo">${esc(n.emo)}</span>${esc(n.label)}</h1>
+    <div><a class="crumb" href="#/">${icon('chevL')}Početna</a><h1><span class="emo">${esc(n.emo)}</span>${esc(n.label)}</h1>
       <div class="mini-stats" style="margin-top:8px"><span class="pill">${items.length} ukupno</span><span class="pill pill-urgent">${items.length-done} na čekanju</span><span class="pill pill-ok">${done} završeno</span></div></div>
     <div class="head-acts"><button class="btn btn-ghost btn-sm" data-act="tabPlain" data-id="${esc(tab.id)}" title="Prikaz stavki">${tab.plain?'• Bez checkboxa':'☑ Checkboxi'}</button>
       ${typeof pinBtn==='function'?pinBtn({t:'tab',id:tab.id}):''}
@@ -633,7 +614,7 @@ function viewWeb(catParam){
   let bms=q?state.bookmarks.filter(b=>(b.name+' '+b.url+' '+(b.note||'')).toLowerCase().includes(q)):state.bookmarks.filter(b=>b.catId===activeBmCat);
   const cat=cats.find(c=>c.id===activeBmCat);
   return`
-  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Dashboard</a><h1>Web stranice</h1><p>${state.bookmarks.length} spremljenih stranica u ${cats.length} ${cats.length===1?'kategoriji':'kategorija'}.</p></div>
+  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Početna</a><h1>Web stranice</h1><p>${state.bookmarks.length} spremljenih stranica u ${cats.length} ${cats.length===1?'kategoriji':'kategorija'}.</p></div>
     <button class="btn btn-primary" data-act="bmEdit" data-id="">${icon('plus')}Dodaj stranicu</button></div>
   <div class="list-tools" style="margin-top:0">
     <label class="searchbox">${icon('search')}<input class="input" data-fk="bsearch" data-input="bmSearch" value="${esc(bmSearch)}" placeholder="Pretraži sve stranice…"></label>
@@ -688,7 +669,7 @@ function viewNotes(){
       <div class="ncard-foot">${s.total?`<div class="bar"><i style="width:${Math.round(s.done/s.total*100)}%"></i></div><span>${s.done}/${s.total}</span>`:'<span></span>'}<span>${new Date(n.updated||n.created).toLocaleDateString('hr-HR')}</span></div>
     </a>`;};
   return`
-  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Dashboard</a><h1>Notes</h1><p>Bilješke, popisi za dućan i materijal — s checklistama.</p></div></div>
+  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Početna</a><h1>Notes</h1><p>Bilješke, popisi za dućan i materijal — s checklistama.</p></div></div>
   <div class="tpl-row">
     <button class="tpl" data-act="noteNew" data-tpl="blank">${icon('note')}<b>Prazna bilješka</b></button>
     <button class="tpl" data-act="noteNew" data-tpl="check">${icon('checklist')}<b>Checklista</b></button>
@@ -1353,9 +1334,10 @@ function openNotifications(){
     ${perm==='granted'?`<div style="font-size:.8rem;color:var(--ok);font-weight:700">${icon('check')} Sistemske obavijesti su uključene na ovom uređaju.</div>`
       :perm==='denied'?`<div style="font-size:.8rem;color:var(--text-3)">Sistemske obavijesti su blokirane u pregledniku — omogući ih u postavkama stranice.</div>`
       :perm==='unsupported'?`<div style="font-size:.8rem;color:var(--text-3)">Ovaj preglednik ne podržava sistemske obavijesti${/iP(hone|ad)/.test(navigator.userAgent)?' — na iPhoneu dodaj Planner na početni zaslon (Dijeli → Dodaj na početni zaslon)':''}.</div>`
-      :`<button class="btn btn-outline" id="n_perm">${icon('bell')}Uključi sistemske obavijesti</button>`}`,
+      :`<button class="btn btn-outline" id="n_perm">${icon('bell')}Uključi sistemske obavijesti</button>`}
+    ${pushHTML()}`,
     actions:[{label:'Zatvori',cls:'btn-ghost',fn:closeSheet}],
-    onOpen:el=>{
+    onOpen:el=>{pushBind(el);
       $('#n_sum',el).addEventListener('change',e=>{state.settings.openSummary=e.target.checked;saveData();});
       const pb=$('#n_perm',el);if(pb)pb.addEventListener('click',()=>askNotifPermission());
       $$('.notif [data-n]',el).forEach(b=>b.addEventListener('click',()=>{
@@ -1387,7 +1369,8 @@ function checkReminders(isStartup){
   updateBadges();
   if(isStartup){
     if(due.length){openNotifications();}
-    else if(state.settings.openSummary){
+    else if(state.settings.openSummary&&route().v!=='dash'){ // na početnoj sažetak već piše u zaglavlju
+     
       const td=today();const L=getDayList(getWeekKey(td),formatDateKey(td),false).filter(t=>!t.done).length;const hp=state.highPriority.filter(t=>!t.done).length;
       if(L||hp)toast(`☀️ Danas: ${L} ${L===1?'zadatak':L>1&&L<5?'zadatka':'zadataka'} · ${hp} hitno`,{ms:4500});
     }
@@ -1400,20 +1383,21 @@ setInterval(()=>{if(cloudReady)checkReminders(false);},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudReady){checkReminders(false);if(!isBusy())renderAll();}});
 
 /* ═════════ SHEET ═════════ */
-let curSheet=null;
+let curSheet=null,sheetFrom=null;
 function openSheet(o){
+  if(!curSheet)sheetFrom=document.activeElement;
   curSheet=o;const el=$('#sheet');el.className='sheet'+(o.side?' side':'');
   const left=(o.actions||[]).filter(a=>a.left),right=(o.actions||[]).filter(a=>!a.left);
   el.innerHTML=`<div class="handle"></div><div class="sheet-head"><h3>${o.title}</h3><button class="ibtn" data-act="closeSheet" aria-label="Zatvori">${icon('x')}</button></div>
     <div class="sheet-body">${o.body}</div>
     ${(o.actions||[]).length?`<div class="sheet-foot">${left.map(a=>`<button class="btn ${a.cls}" data-sa="${o.actions.indexOf(a)}">${a.label}</button>`).join('')}<span class="spacer"></span>${right.map(a=>`<button class="btn ${a.cls}" data-sa="${o.actions.indexOf(a)}">${a.label}</button>`).join('')}</div>`:''}`;
-  $('#sheetBg').classList.add('open');
+  $('#sheetBg').classList.add('open');watchBack(()=>closeSheet());
   $$('[data-sa]',el).forEach(b=>b.addEventListener('click',()=>o.actions[+b.dataset.sa].fn()));
   $$('[data-close]',el).forEach(a=>a.addEventListener('click',()=>closeSheet()));
   el.querySelectorAll('input:not([type=checkbox]):not([type=date]):not([type=datetime-local])').forEach(inp=>inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){const p=o.actions&&o.actions.find(a=>a.primary);if(p){e.preventDefault();p.fn();}}}));
   if(o.onOpen)setTimeout(()=>o.onOpen(el),30);
 }
-function closeSheet(){$('#sheetBg').classList.remove('open');curSheet=null;if(pendingRemote&&!isBusy()){pendingRemote=false;renderAll();}}
+function closeSheet(){if(!curSheet)return;$('#sheetBg').classList.remove('open');curSheet=null;unwatchBack();const el=$('#sheet');if(el.contains(document.activeElement)){document.activeElement.blur();if(sheetFrom&&sheetFrom.isConnected&&!/^(INPUT|TEXTAREA)$/.test(sheetFrom.tagName))sheetFrom.focus({preventScroll:true});}sheetFrom=null;if(pendingRemote&&!isBusy()){pendingRemote=false;renderAll();}}
 function confirmSheet(msg,yes){openSheet({title:'Potvrda',body:`<p>${esc(msg)}</p>`,actions:[{label:'Odustani',cls:'btn-ghost',fn:closeSheet},{label:'Obriši',cls:'btn-danger',primary:true,fn:()=>{closeSheet();yes();}}]});}
 $('#sheetBg').addEventListener('click',e=>{if(e.target.id==='sheetBg')closeSheet();});
 // swipe-down za zatvaranje na mobitelu
@@ -1435,6 +1419,8 @@ function toast(msg,o={}){
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;}
 function applyTheme(){const t=lsGet('planner.theme','');if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;}
 applyTheme();
+function paintThemeColor(){const c=isDark()?'#0f1814':'#edf1ee';document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.content=c;m.removeAttribute('media');});}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{paintThemeColor();renderAll();});
 
 /* ═════════ EVENT DELEGATION ═════════ */
 const ACT={
@@ -1443,11 +1429,12 @@ const ACT={
   del:el=>deleteTask(el.dataset.id),
   send:el=>openSendToTodo(el.dataset.id),
   addHp:()=>{const inp=$('#hpInput');if(!inp||!inp.value.trim())return inp&&inp.focus();const v=inp.value;inp.value='';addHp(v,{link:extractLink(v)});saveData();renderAll();$('#hpInput')&&$('#hpInput').focus();},
-  addDay:el=>{const inp=$(`.day-add input[data-dk="${el.dataset.dk}"]`);if(!inp||!inp.value.trim())return inp&&inp.focus();const v=inp.value;inp.value='';addDay(el.dataset.wk,el.dataset.dk,v,{priority:dayPrio[el.dataset.dk]||'',link:extractLink(v)});saveData();renderAll();const n=$(`.day-add input[data-dk="${el.dataset.dk}"]`);n&&n.focus();},
+  addDay:el=>{const inp=el.tagName==='INPUT'?el:el.closest('.day-add').querySelector('input');if(!inp||!inp.value.trim())return inp&&inp.focus();const v=inp.value;inp.value='';addDaySmart(el.dataset.wk,el.dataset.dk,v);saveData();renderAll();inp.isConnected&&inp.focus();},
   cyclePrio:el=>{const order=['','high','medium','low'];const c=dayPrio[el.dataset.dk]||'';dayPrio[el.dataset.dk]=order[(order.indexOf(c)+1)%4];const pd=el.querySelector('.pd');pd.className='pd pd-'+dayPrio[el.dataset.dk];el.title='Prioritet: '+({high:'visok',medium:'srednji',low:'nizak'}[dayPrio[el.dataset.dk]]||'bez');},
   weekNav:el=>{const dir=+el.dataset.dir;if(!dir)viewingWeekKey=null;else{const m=mondayFromKey(viewingWeekKey||getCurrentWeekKey());m.setDate(m.getDate()+dir*7);viewingWeekKey=getWeekKey(m);if(viewingWeekKey===getCurrentWeekKey())viewingWeekKey=null;}refreshBoard();},
   dayMenu:el=>openDayMenu(el.dataset.wk,el.dataset.dk),
   archiveHp:()=>{const done=state.highPriority.filter(t=>t.done);state.highPriority=state.highPriority.filter(t=>!t.done);state.hpArchive.unshift(...done);saveData();renderAll();toast(`${done.length} premješteno u povijest`,{label:'Povijest',fn:()=>{histMode='hp';go('#/history');}});},
+  selDay:el=>{selDay=el.dataset.dk;renderAll();},
   scrollTo:(el,e)=>{e.preventDefault();const t=document.getElementById(el.dataset.target);t&&t.scrollIntoView({behavior:'smooth',block:'start'});},
   tabEdit:(el,e)=>{e.preventDefault();e.stopPropagation();openTabEditor(el.dataset.id||null);},
   filter:el=>{tabState(route().id).filter=el.dataset.f;renderAll();},
@@ -1483,7 +1470,7 @@ const ACT={
     if(b.x.trim())toast('Uklonjeno: '+b.x.slice(0,30),{label:'Poništi',fn:()=>{n.blocks.splice(i,0,b);touchNote(n);renderAll();}});},
   gcalConnect:()=>gcalConnect(),
   gcalRefresh:()=>{GCAL.weeks={};renderAll();},
-  quickAdd:()=>openQuickAdd(),
+  quickAdd:()=>openPalette('add'),palette:()=>openPalette('find'),
   lists:()=>openListsSheet(),
   closeSheet:()=>closeSheet(),
   theme:()=>{lsSet('planner.theme',isDark()?'light':'dark');applyTheme();renderAll();},
@@ -1504,13 +1491,14 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&curSheet){closeSheet();return;}
+  if(e.key==='Tab'&&curSheet){const f=$$('#sheet button,#sheet a[href],#sheet input,#sheet select,#sheet textarea').filter(x=>!x.disabled&&x.offsetParent);if(f.length){const a=document.activeElement,in_=$('#sheet').contains(a);if(!in_||(e.shiftKey?a===f[0]:a===f[f.length-1])){e.preventDefault();(e.shiftKey?f[f.length-1]:f[0]).focus();}}}
   const t=e.target;
   if(t.classList&&t.classList.contains('nb-in')&&noteKeydown(e,t))return;
   if(e.key==='Enter'&&t.dataset&&t.dataset.noteTitle!==undefined){e.preventDefault();const f=$('.nb-in');f&&f.focus();return;}
   if(e.key==='Enter'&&!e.isComposing&&t.dataset&&t.dataset.enter){e.preventDefault();ACT[t.dataset.enter](t,e);return;}
   if(!curSheet&&!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-    if(e.key==='n'||e.key==='N'){e.preventDefault();openQuickAdd();}
-    if(e.key==='/'){const s=$('.searchbox input');if(s){e.preventDefault();s.focus();}}
+    if(e.key==='n'||e.key==='N'){e.preventDefault();openPalette('add');}
+    if(e.key==='/'){const s=$('.searchbox input');e.preventDefault();if(s)s.focus();else openPalette('find');}
   }
 });
 document.addEventListener('input',e=>{
@@ -1549,11 +1537,11 @@ $('#googleBtn').addEventListener('click',()=>signIn());
 window.onPlannerMeta=m=>{const prev=JSON.stringify(plannerMeta);plannerMeta=m;if(JSON.stringify(m)===prev)return; // ništa novo → ne crtaj ponovno (inače kursor skače)
   if(!m.own&&JSON.parse(prev).ownerEmail!==m.ownerEmail)toast('Otvoren je planner: '+(m.ownerName||m.ownerEmail));scheduleRemoteRender();};
 window.onSharedList=list=>{sharedPlanners=list;renderAll();};
-window.onCloudReady=()=>{cloudReady=true;if(!startupDone){startupDone=true;setTimeout(()=>checkReminders(true),600);}};
+window.onCloudReady=()=>{const first=!cloudReady;cloudReady=true;if(first&&!LOCAL_MODE){lastView='';renderAll();}if(!startupDone){startupDone=true;setTimeout(()=>checkReminders(true),600);}};
 
 
 // service worker (potreban za obavijesti na Androidu i instalaciju kao aplikacija)
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-  navigator.serviceWorker.addEventListener&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-notifications')openNotifications();});}
+  navigator.serviceWorker.addEventListener&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-notifications')openNotifications();if(e.data&&e.data.type==='open-url'&&/^#\//.test(e.data.url))go(e.data.url);});}
 window.addEventListener('online',()=>setSyncStatus('syncing','Ponovno spajanje…'));
-window.addEventListener('offline',()=>setSyncStatus('offline','Offline – promjene se spremaju lokalno'));
+window.addEventListener('offline',()=>setSyncStatus('offline','Offline, spremljeno na uređaju'));

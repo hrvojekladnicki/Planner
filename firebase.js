@@ -28,6 +28,7 @@ if (!window.PLANNER_LOCAL) {
   let me = null;            // prijavljeni korisnik
   let activeUid = null;     // čiji planner je otvoren (moj ili podijeljeni)
   let unsub = null, unsubDocs = null, unsubShared = null, saveTimer = null, dirty = false, lastPayload = null, isOwn = true;
+  let loaded = false;       // je li planner učitan — prije toga se ništa ne sprema (inače bi prazan planner prebrisao pravi)
 
   window._fbInfo = { projectId: firebaseConfig.projectId, apiKey: firebaseConfig.apiKey };
   window._fbUid = () => (me ? me.uid : null);
@@ -49,8 +50,7 @@ if (!window.PLANNER_LOCAL) {
     }
   };
   window._fbSignOut = async () => {
-    await saveNow();
-    if (window.flushDocs) await window.flushDocs();
+    await Promise.race([(async () => { await saveNow(); if (window.flushDocs) await window.flushDocs(); })(), new Promise((r) => setTimeout(r, 4000))]); // bez interneta ne čekaj vječno
     if (unsub) unsub();
     if (unsubDocs) unsubDocs();
     if (unsubShared) unsubShared();
@@ -92,24 +92,24 @@ if (!window.PLANNER_LOCAL) {
   window._fbSwitch = async (uid) => {
     const target = uid || me.uid;
     if (target === activeUid) return;
-    await saveNow();
-    if (window.flushDocs) await window.flushDocs();
+    await Promise.race([(async () => { await saveNow(); if (window.flushDocs) await window.flushDocs(); })(), new Promise((r) => setTimeout(r, 4000))]);
     try { localStorage.setItem('planner.active.' + me.uid, target); } catch (e) {}
     subscribe(target);
   };
 
   function subscribe(uid) {
     if (unsub) unsub();
-    activeUid = uid; isOwn = uid === me.uid; lastPayload = null; dirty = false;
+    activeUid = uid; isOwn = uid === me.uid; lastPayload = null; dirty = false; loaded = false;
     window.setSyncStatus('syncing', 'Učitavam…');
     subscribeDocs(uid);
     const ref = doc(db, 'planners', uid);
     unsub = onSnapshot(ref, { includeMetadataChanges: true }, (snap) => {
       const { fromCache, hasPendingWrites } = snap.metadata;
-      if (hasPendingWrites) { window.setSyncStatus('syncing', 'Spremam…'); return; }
+      // vlastite promjene koje čekaju mrežu: preskoči, osim kod prvog učitavanja (npr. app ponovno otvoren bez interneta)
+      if (hasPendingWrites && loaded) { window.setSyncStatus('syncing', 'Spremam…'); return; }
       if (!snap.exists()) {
         if (!isOwn) { if (!fromCache) window._fbSwitch(''); return; }
-        if (!fromCache) { dirty = true; saveNow(); window.onCloudReady(); }
+        if (!fromCache) { loaded = true; dirty = true; saveNow(); window.onCloudReady(); }
         return;
       }
       const data = snap.data();
@@ -118,7 +118,8 @@ if (!window.PLANNER_LOCAL) {
         lastPayload = data.payload;
         try { window.onRemoteState(JSON.parse(data.payload)); } catch (e) { console.error('Parse error', e); }
       }
-      if (fromCache) window.setSyncStatus(navigator.onLine ? 'syncing' : 'offline', navigator.onLine ? 'Povezujem…' : 'Offline – spremljeno lokalno');
+      loaded = true;
+      if (fromCache) window.setSyncStatus(navigator.onLine ? 'syncing' : 'offline', navigator.onLine ? 'Povezujem…' : 'Offline, spremljeno na uređaju');
       else window.setSyncStatus('synced', isOwn ? 'Sinkronizirano' : 'Sinkronizirano · dijeljeni');
       window.onCloudReady();
     }, (err) => {
@@ -130,7 +131,7 @@ if (!window.PLANNER_LOCAL) {
 
   async function saveNow() {
     clearTimeout(saveTimer); saveTimer = null;
-    if (!me || !activeUid || !dirty) return;
+    if (!me || !activeUid || !dirty || !loaded) return;
     const payload = JSON.stringify(window.getState());
     dirty = false;
     if (payload === lastPayload) { window.setSyncStatus('synced', 'Sinkronizirano'); return; }
@@ -157,13 +158,15 @@ if (!window.PLANNER_LOCAL) {
   function subscribeDocs(uid) {
     if (unsubDocs) unsubDocs();
     window.onDocsReset && window.onDocsReset();
+    let first = true;
     unsubDocs = onSnapshot(collection(db, 'planners', uid, 'docs'), (qs) => {
       const changes = [];
       qs.docChanges().forEach((ch) => {
-        if (ch.doc.metadata.hasPendingWrites) return;
+        if (ch.doc.metadata.hasPendingWrites && !first) return;
         if (ch.type === 'removed') { changes.push({ type: 'removed', id: ch.doc.id }); return; }
         try { changes.push({ type: 'upsert', id: ch.doc.id, data: JSON.parse(ch.doc.get('data') || '{}') }); } catch (e) { console.error('Doc parse', e); }
       });
+      first = false;
       window.onDocChanges && window.onDocChanges(changes, qs.metadata.fromCache);
     }, (err) => {
       console.error('Docs error', err);
@@ -178,7 +181,7 @@ if (!window.PLANNER_LOCAL) {
   window._fbBlobDel = (id) => deleteDoc(doc(db, 'planners', activeUid, 'blobs', id));
 
   // Kratki debounce (400 ms) => promjena se na drugom uređaju vidi za ~1 s
-  window._scheduleSave = () => { dirty = true; window.setSyncStatus('syncing', 'Spremam…'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); };
+  window._scheduleSave = () => { if (!loaded) return; dirty = true; window.setSyncStatus('syncing', 'Spremam…'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
   window.addEventListener('pagehide', () => { saveNow(); });
 }

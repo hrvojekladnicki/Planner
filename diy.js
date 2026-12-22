@@ -82,8 +82,8 @@ function viewDiy(r){
   const cnt=k=>base.filter(stF[k]).length;
   const totalCost=base.filter(p=>p.status!=='done').reduce((a,p)=>a+pStats(p).cost-pStats(p).spent,0);
   return`
-  <div class="page-head"><div><a class="crumb" href="${cat&&cat.parent?'#/diy/c/'+encodeURIComponent(cat.parent):cat?'#/diy':'#/'}">${icon('chevL')}${cat&&cat.parent?esc(catLabel(cat.parent)):cat?'DIY':'Dashboard'}</a>
-    <h1>${cat?`<span class="emo">${esc(cat.emoji)}</span>${esc(cat.name)}`:'🔨 DIY projekti'}</h1>
+  <div class="page-head"><div><a class="crumb" href="${cat&&cat.parent?'#/diy/c/'+encodeURIComponent(cat.parent):cat?'#/diy':'#/'}">${icon('chevL')}${cat&&cat.parent?esc(catLabel(cat.parent)):cat?'DIY':'Početna'}</a>
+    <h1>${cat?`<span class="emo">${esc(cat.emoji)}</span>${esc(cat.name)}`:'DIY projekti'}</h1>
     <p>${base.length} ${catId&&catKind(catId)==='general'?plural(base.length,'stranica','stranice','stranica'):plural(base.length,'projekt','projekta','projekata')}${totalCost>0?` · još za kupiti ≈ ${esc(eur(totalCost))}`:''}</p></div>
     <div class="head-acts">${cat?`<button class="btn btn-outline btn-sm" data-act="diyCatEdit" data-id="${esc(cat.id)}">${icon('edit')}Uredi podsekciju</button>`:''}${cat?pinBtn({t:'cat',id:cat.id}):''}<button class="btn btn-primary" data-act="diyNew" data-cat="${esc(catId)}">${icon('plus')}${catId&&catKind(catId)==='general'?'Nova stranica':'Novi projekt'}</button></div></div>
   <div class="cats">
@@ -100,7 +100,7 @@ function viewDiy(r){
   </div>
   ${!docsLoaded&&!all.length?`<div class="card empty" style="padding:40px"><span class="big">⏳</span>Učitavam projekte…</div>`:
   list.length?`<div class="pgrid">${list.map(projCard).join('')}</div>`:`<section class="card hero-empty"><div><span class="big">🪚</span><h2>${base.length?'Nema projekata u ovom filtru':'Još nema projekata'}</h2>
-    ${catId&&catKind(catId)==='general'?`<p>Stranica ima zadatke s rokovima, checkliste, bilješke, linkove i slike — sve se može zakačiti na dashboard s prioritetom i podsjetnikom.</p>
+    ${catId&&catKind(catId)==='general'?`<p>Stranica ima zadatke s rokovima, checkliste, bilješke, linkove i slike — sve se može zakačiti na početnu s prioritetom i podsjetnikom.</p>
     <div class="btn-row" style="justify-content:center">${Object.entries(GEN_TPL).map(([k,t])=>`<button class="btn btn-outline btn-sm" data-act="diyNew" data-tpl="g:${k}" data-cat="${esc(catId)}">${t.emoji} ${esc(t.name)}</button>`).join('')}</div>`:
     `<p>Projekt ima popis materijala s cijenama, alat, korake sa slikama, galeriju i linkove. Kreni od predloška.</p>
     <div class="btn-row" style="justify-content:center">${Object.entries(DIY_TPL).map(([k,t])=>`<button class="btn btn-outline btn-sm" data-act="diyNew" data-tpl="${k}" data-cat="${esc(catId)}">${t.emoji} ${esc(t.name)}</button>`).join('')}</div>`}</div></section>`}`;
@@ -325,7 +325,7 @@ function tasksTab(p){
   return`<section class="card"><div class="card-head"><h2>🗓️ Zadaci i rokovi</h2><span class="spacer"></span><small style="color:var(--text-3);font-weight:800">${done.length}/${list.length}</small></div>
     <div class="card-body"><div class="tk-list">${open.map(row).join('')||'<div class="empty">Nema otvorenih zadataka.</div>'}</div>
       <div class="add-row"><input class="input" id="tkAdd" data-enter="diyTaskAdd" data-id="${esc(p.id)}" placeholder="Novi zadatak… (zalijepljeni popis = više zadataka)"><input type="date" class="input" id="tkAddD" style="max-width:170px"><button class="btn btn-primary" data-act="diyTaskAdd" data-id="${esc(p.id)}">${icon('plus')}<span>Dodaj</span></button></div>
-      <p class="hint">📌 pokraj zadatka stavlja ga na dashboard listu s prioritetom i podsjetnikom.</p>
+      <p class="hint">📌 pokraj zadatka stavlja ga na početnu s prioritetom i podsjetnikom.</p>
       ${done.length?`<details class="done-box"><summary>Gotovo (${done.length})</summary><div class="tk-list">${done.map(row).join('')}</div></details>`:''}</div></section>`;
 }
 /* ───────── Checkliste ───────── */

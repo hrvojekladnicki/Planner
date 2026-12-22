@@ -13,7 +13,7 @@ function refKey(r){return r.t+':'+(r.pid?r.pid+'/':'')+r.id;}
 function findPin(ref){const k=refKey(ref);return pins().find(p=>refKey(p.ref)===k)||null;}
 function isPinned(ref){return!!findPin(ref);}
 function pinBtn(ref,{label=false,cls='ibtn big'}={}){const p=findPin(ref);
-  return`<button class="${cls}${p?' pin-on':''}" data-act="pin" data-t="${esc(ref.t)}" data-id="${esc(ref.id)}" ${ref.pid?`data-pid="${esc(ref.pid)}"`:''} title="${p?'Na dashboard listi — uredi':'Dodaj na dashboard listu (prioritet, rok, podsjetnik)'}">📌${label?` <span>${p?'Na dashboardu':'Na dashboard'}</span>`:''}</button>`;}
+  return`<button class="${cls}${p?' pin-on':''}" data-act="pin" data-t="${esc(ref.t)}" data-id="${esc(ref.id)}" ${ref.pid?`data-pid="${esc(ref.pid)}"`:''} title="${p?'Zakačeno, uredi':'Dodaj na početnu listu (prioritet, rok, podsjetnik)'}">📌${label?` <span>${p?'Na dashboardu':'Na dashboard'}</span>`:''}</button>`;}
 
 /* razriješi na što pin pokazuje */
 function resolvePin(p){
@@ -94,7 +94,7 @@ function pinsDashCard(){
   vis.sort((a,b)=>(PRIO_ORD[a.p.prio||'']-PRIO_ORD[b.p.prio||''])||((pinDue(a.p,a.r)||'9999').localeCompare(pinDue(b.p,b.r)||'9999'))||((a.p.order??0)-(b.p.order??0)));
   const fil=PF.prio||PF.src||PF.date||PF.q;
   return`<section class="card pin-card" id="pinCard">
-    <div class="card-head"><h2>📌 Dashboard lista</h2><span class="pill">${vis.length}${fil?` / ${all.length}`:''}</span><span class="spacer"></span>
+    <div class="card-head"><h2>${icon('pin')} Zakačeno</h2><span class="pill">${vis.length}${fil?` / ${all.length}`:''}</span><span class="spacer"></span>
       <button class="btn btn-ghost btn-sm" data-act="pinPick">${icon('plus')}Dodaj</button></div>
     ${all.length?`<div class="pin-filters">
       <label class="searchbox">${icon('search')}<input class="input" data-fk="pinq" data-input="pinQ" value="${esc(PF.q)}" placeholder="Traži po imenu…"></label>
@@ -105,7 +105,7 @@ function pinsDashCard(){
       ${fil?`<button class="link-btn" data-act="pinFClear">Očisti</button>`:''}
     </div>`:''}
     <div class="card-body">${vis.length?`<div class="pins" id="pinList">${vis.map(({p,r})=>pinRow(p,r)).join('')}</div>`:
-      all.length?`<div class="empty">Ništa ne odgovara filtru.</div>`:`<div class="empty"><span class="big">📌</span>Zakači ovdje bilo što iz Plannera — bilješku, listu, stavku, projekt, OPG checklistu, recept ili izlet — s prioritetom, rokom i podsjetnikom.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" data-act="pinPick">${icon('plus')}Dodaj na dashboard</button></div>`}</div>
+      all.length?`<div class="empty">Ništa ne odgovara filtru.</div>`:`<div class="empty"><span class="big">📌</span>Zakači ovdje bilo što iz Plannera — bilješku, listu, stavku, projekt, OPG checklistu, recept ili izlet — s prioritetom, rokom i podsjetnikom.<br><button class="btn btn-primary btn-sm" style="margin-top:10px" data-act="pinPick">${icon('plus')}Dodaj na početnu</button></div>`}</div>
   </section>`;
 }
 function pinRow(p,r){
@@ -123,7 +123,7 @@ function pinRow(p,r){
           ${items&&items.length?`<button class="chip" data-act="pinExp" data-id="${esc(p.id)}">${icon('checklist')}${items.length-und.length}/${items.length} ${open?'▴':'▾'}</button>`:''}
           ${r.link?`<a class="chip chip-link" href="${esc(safeUrl(r.link))}" target="_blank" rel="noopener">${icon('link')}${esc(tryDomain(safeUrl(r.link)))}</a>`:''}</div>
         ${p.note||r.text?`<div class="task-note">${linkify(p.note||r.text)}</div>`:''}</div>
-      <div class="task-actions"><button class="ibtn" data-act="pinEdit" data-id="${esc(p.id)}" title="Prioritet, rok, podsjetnik">${icon('edit')}</button><button class="ibtn ibtn-danger" data-act="pinDel" data-id="${esc(p.id)}" title="Makni s dashboarda">${icon('x')}</button></div>
+      <div class="task-actions"><button class="ibtn" data-act="pinEdit" data-id="${esc(p.id)}" title="Prioritet, rok, podsjetnik">${icon('edit')}</button><button class="ibtn ibtn-danger" data-act="pinDel" data-id="${esc(p.id)}" title="Makni s početne">${icon('x')}</button></div>
     </div>
     ${shown.length||(open&&items)?`<ul class="subchecks pin-items">${shown.map(i=>`<li class="${i.d?'done':''}"><button class="sc" data-act="pinItem" data-id="${esc(p.id)}" data-i="${esc(i.id)}">${icon('check')}</button><span>${linkify(i.x)}</span>${i.date?`<small>${esc(shortDay(fromInputDate(i.date)))}</small>`:''}</li>`).join('')}
       ${['note','tab','item','pcl','proj','trip'].includes(p.ref.t)?`<li class="pin-add"><input class="input" data-enter="pinAdd" data-id="${esc(p.id)}" placeholder="+ dodaj stavku (zarez = više)"></li>`:''}</ul>`:''}
@@ -134,26 +134,26 @@ function openPinEditor(ref,presetTitle){
   let p=findPin(ref);const isNew=!p;
   const tmp=p||{id:uid('pin'),ref,prio:'',due:'',note:'',text:presetTitle||''};const r=resolvePin(tmp);
   const rem=p&&p.reminder&&p.reminder.on;
-  openSheet({title:'📌 '+(isNew?'Na dashboard listu':'Dashboard lista'),body:`
+  openSheet({title:isNew?'Zakači na početnu':'Zakačeno',body:`
     <div class="pin-what"><span>${esc(r.emoji)}</span><div><b>${esc(r.title)}</b><small>${esc(r.src)}</small></div></div>
     <div class="field"><label>Prioritet</label>${prioSeg('pn_prio',tmp.prio||'',true)}</div>
     <div class="grid2"><div class="field"><label for="pn_due">Rok</label><input type="date" id="pn_due" value="${esc(tmp.due||'')}"></div>
       <div class="field"><label>&nbsp;</label><div class="btn-row" style="margin:0">${[['Danas',0],['Sutra',1],['Za tjedan',7]].map(([l,n])=>`<button type="button" class="fchip" data-dd="${n}">${l}</button>`).join('')}</div></div></div>
     <div class="rem-box${rem?' on':''}" id="pnRemBox"><label class="switch"><input type="checkbox" id="pn_rem" ${rem?'checked':''}><span class="track"></span>${icon('bell')} Podsjetnik</label>
       <div class="when"><input class="input" type="datetime-local" id="pn_rem_at" value="${esc(rem?p.reminder.at:defaultRemAt(tmp.due?{task:{due:tmp.due}}:null))}"></div></div>
-    <div class="field"><label for="pn_note">Bilješka na dashboardu</label><textarea id="pn_note" rows="2" placeholder="npr. zvati prije 15 h">${esc(tmp.note||'')}</textarea></div>`,
-    actions:[...(isNew?[]:[{label:icon('x')+'Makni s dashboarda',cls:'btn-danger',left:true,fn:()=>{closeSheet();unpin(p.id);}}]),
+    <div class="field"><label for="pn_note">Bilješka</label><textarea id="pn_note" rows="2" placeholder="npr. zvati prije 15 h">${esc(tmp.note||'')}</textarea></div>`,
+    actions:[...(isNew?[]:[{label:icon('x')+'Makni s početne',cls:'btn-danger',left:true,fn:()=>{closeSheet();unpin(p.id);}}]),
       {label:'Odustani',cls:'btn-ghost',fn:closeSheet},
       {label:icon('check')+(isNew?'Dodaj':'Spremi'),cls:'btn-primary',primary:true,fn:()=>{const el=$('#sheet');
         const o=p||tmp;o.prio=segVal('pn_prio',el);o.due=$('#pn_due',el).value;o.note=$('#pn_note',el).value.trim();o.text=r.title;
         const on=$('#pn_rem',el).checked,at=$('#pn_rem_at',el).value;
         if(on&&at){const ch=!o.reminder||o.reminder.at!==at||!o.reminder.on;o.reminder={on:true,at,seen:ch?false:!!o.reminder.seen};if(ch)notified.delete(o.id);if('Notification'in window&&Notification.permission==='default')askNotifPermission(true);}else delete o.reminder;
         if(isNew){o.created=Date.now();o.order=pins().length;pins().push(o);}
-        closeSheet();saveData();renderAll();toast(isNew?'📌 Dodano na dashboard listu':'Spremljeno',isNew?{label:'Dashboard',fn:()=>go('#/')}:{});}}],
+        closeSheet();saveData();renderAll();toast(isNew?'Zakačeno na početnu':'Spremljeno',isNew?{label:'Početna',fn:()=>go('#/')}:{});}}],
     onOpen:el=>{const cb=$('#pn_rem',el);cb.addEventListener('change',()=>$('#pnRemBox',el).classList.toggle('on',cb.checked));
       $$('[data-dd]',el).forEach(b=>b.addEventListener('click',()=>{$('#pn_due',el).value=localISO(addDays(today(),+b.dataset.dd));}));}});
 }
-function unpin(id){const i=pins().findIndex(p=>p.id===id);if(i<0)return;const[p]=pins().splice(i,1);saveData();renderAll();toast('Maknuto s dashboarda',{label:'Poništi',fn:()=>{pins().splice(i,0,p);saveData();renderAll();}});}
+function unpin(id){const i=pins().findIndex(p=>p.id===id);if(i<0)return;const[p]=pins().splice(i,1);saveData();renderAll();toast('Maknuto s početne',{label:'Poništi',fn:()=>{pins().splice(i,0,p);saveData();renderAll();}});}
 /* "Dodaj" s dashboarda: odaberi bilo što */
 function openPinPicker(){
   const groups=[
@@ -165,7 +165,7 @@ function openPinPicker(){
     ['✈️ Izleti',trips().map(t=>({ref:{t:'trip',id:t.id},l:(t.emoji||'🧳')+' '+t.title,s:fmtRange(t)}))],
     ['🍳 Recepti',recipes().map(r=>({ref:{t:'recipe',id:r.id},l:(r.emoji||'🍳')+' '+(r.title||'Recept')}))],
   ].filter(g=>g[1].length);
-  openSheet({title:'📌 Dodaj na dashboard listu',body:`<label class="searchbox" style="max-width:none">${icon('search')}<input class="input" id="ppQ" placeholder="Traži…"></label>
+  openSheet({title:'Zakači na početnu',body:`<label class="searchbox" style="max-width:none">${icon('search')}<input class="input" id="ppQ" placeholder="Traži…"></label>
     <div class="pp-list">${groups.map(([h,items])=>`<div class="sec-title">${h}</div>${items.map(x=>`<button class="row pp-row${isPinned(x.ref)?' on':''}" data-ref='${esc(JSON.stringify(x.ref))}'><span>${esc(x.l)}</span>${x.s?`<small>${esc(x.s)}</small>`:''}${isPinned(x.ref)?'<b>📌</b>':''}</button>`).join('')}`).join('')||'<div class="empty">Još nemaš ništa za zakačiti.</div>'}</div>
     <p class="hint">Pojedinačne stavke listi i zadatke projekata zakačiš gumbom 📌 pokraj njih.</p>`,
     onOpen:el=>{$('#ppQ',el).addEventListener('input',e=>{const q=e.target.value.toLowerCase();$$('.pp-row',el).forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none');});

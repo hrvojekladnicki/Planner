@@ -5,8 +5,8 @@
   "start_url": "./planner.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f5f2",
-  "theme_color": "#d4572a",
+  "background_color": "#edf1ee",
+  "theme_color": "#1d6b4b",
   "lang": "hr",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

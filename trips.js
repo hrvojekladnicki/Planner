@@ -88,7 +88,7 @@ function viewTrips(r){
   if(q)list=all.filter(t=>[t.title,t.place,t.desc,t.notes].join(' ').toLowerCase().includes(q));
   const next=up[0];
   return`
-  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Dashboard</a><h1>✈️ Izleti i putovanja</h1><p>${up.length} ${plural(up.length,'planirani','planirana','planiranih')} · ${ideas.length} ${plural(ideas.length,'ideja','ideje','ideja')} za izlete</p></div>
+  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Početna</a><h1>Izleti i putovanja</h1><p>${up.length} ${plural(up.length,'planirani','planirana','planiranih')} · ${ideas.length} ${plural(ideas.length,'ideja','ideje','ideja')} za izlete</p></div>
     <div class="head-acts"><button class="btn btn-outline" data-act="tripIdea">${icon('sparkle')}Prijedlog izleta</button><button class="btn btn-primary" data-act="tripNew">${icon('plus')}Novi izlet</button></div></div>
   ${next&&!q&&TUI.list==='up'?`<a class="card next-trip" href="#/izleti/${encodeURIComponent(next.id)}" style="--h:${hueOf(next.place||next.title)}">
     <div class="nt-img">${next.cover?imgTag(next.cover,{thumb:false}):`<span>${esc(next.emoji||'🧳')}</span>`}</div>

@@ -81,7 +81,7 @@ function viewKids(r){
   const ks=kids();
   const evs=ks.flatMap(k=>upcomingEvents(k,21).map(e=>({k,e}))).sort((a,b)=>a.e.date.localeCompare(b.e.date));
   return`
-  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Dashboard</a><h1>🧒 Kids</h1><p>Školski raspored, smjene, aktivnosti i važni datumi.</p></div>
+  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Početna</a><h1>Kids</h1><p>Školski raspored, smjene, aktivnosti i važni datumi.</p></div>
     <div class="head-acts"><button class="btn btn-primary" data-act="kidEdit" data-id="">${icon('plus')}Dodaj dijete</button></div></div>
   ${!ks.length?`<section class="card hero-empty"><div><span class="big">🎒</span><h2>Dodaj dijete</h2><p>Upiši raspored sati i vrijeme zvona (i A/B smjene ako se izmjenjuju) — na početnoj ćeš uvijek vidjeti do kada je dijete u školi i koji su predmeti.</p>
     <div class="btn-row" style="justify-content:center"><button class="btn btn-primary" data-act="kidEdit" data-id="">${icon('plus')}Dodaj dijete</button></div></div></section>`:`

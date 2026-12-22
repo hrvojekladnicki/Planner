@@ -2,6 +2,24 @@
 
 Osobni planer (To Do, tjedni plan, liste, web stranice) sa sinkronizacijom u stvarnom vremenu između mobitela i računala preko Firebasea (Google prijava + Firestore).
 
+
+## Novo u v5.1
+
+- **Server** (`server/`, Cloudflare Worker): obavijesti kad je Planner zatvoren, recept iz slike, čitanje recepta s linka. Postavljanje: [server/UPUTE.md](server/UPUTE.md). Adresa se upisuje u `config.js`.
+- **Imam doma** (`pantry.js`): označi namirnice i vidi što možeš skuhati i čemu fali najmanje.
+
+## Novo u v5
+
+- **Novi izgled**: svaka sekcija ima svoju boju, početna kreće od današnjeg dana i vrpce tjedna. Font je na vlastitom serveru (`fonts/`).
+- **Glatko kretanje** (`ux.js`): stranica mijenja samo ono što se promijenilo, stavke klize na novo mjesto, "natrag" vraća na isto mjesto na stranici.
+- **Jedno polje za sve** (`palette.js`): `Ctrl+K` traži po cijelom Planneru, `N` ili gumb + dodaje. Razumije npr. `sutra u 18h nazvati majstora !`, `platiti struju do petka`, `hitno …`, `… #kuća`, `mlijeko, jaja #dućan`.
+- **Jelovnik** (`meals.js`): tjedni plan obroka i zbrojeni popis za kupnju iz svih recepata. Ponovno slanje na popis ažurira količine, ne duplicira ih.
+- **Offline**: `sw.js` sprema aplikaciju na uređaj. Uz internet se uvijek učitava najnovija verzija.
+- **Sigurnija sinkronizacija**: promjene napravljene offline vide se i nakon ponovnog otvaranja, a dok se podaci ne učitaju ništa se ne može spremiti preko njih.
+- **Testovi**: `npm install`, `npx playwright install chromium`, `npm test`. Na GitHubu se pokreću sami kod svakog pusha (Actions → Testovi).
+
+`firestore.rules` se u v5 nisu mijenjala, ne treba ih ponovno objavljivati.
+
 ## Što je novo (v2)
 
 - **Novi dizajn**: bočni izbornik na računalu; donja navigacija i gumb **+** za brzo dodavanje na mobitelu; tamna tema.
@@ -102,7 +120,7 @@ Nova sekcija u bočnom izborniku (na mobitelu: **Kids** i **Više** u donjoj tra
 
 ## Postavljanje (jednom)
 
-1. Uploadaj sve datoteke i mapu `vendor/` u repo (`planner.html`, `app.js`, `store.js`, `drinks-data.js`, `kitchen.js`, `diy.js`, `kids.js`, `trips.js`, `pins.js`, `webimg.js`, `recipeimport.js`, `boot.js`, `features.css`, mape `img/` i `data/`, `firebase.js`, `vendor/sortable.min.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `icon*.png`, `icon.svg`, `firestore.rules`).
+1. Uploadaj sve datoteke i mapu `vendor/` u repo (`planner.html`, `base.css`, `v5.css`, mapu `fonts/`, `ux.js`, `meals.js`, `palette.js`, `pantry.js`, `cloud.js`, `config.js`, `app.js`, `store.js`, `drinks-data.js`, `kitchen.js`, `diy.js`, `kids.js`, `trips.js`, `pins.js`, `webimg.js`, `recipeimport.js`, `boot.js`, `features.css`, mape `img/` i `data/`, `firebase.js`, `vendor/sortable.min.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `icon*.png`, `icon.svg`, `firestore.rules`).
 2. **GitHub Pages**: Settings → Pages → Source: *Deploy from a branch* → `main` / root. Adresa će biti `https://hrvojekladnicki.github.io/Planner/`.
 3. **Firebase Console → Authentication → Settings → Authorized domains**: dodaj `hrvojekladnicki.github.io`. Bez toga Google prijava ne radi s te adrese.
 4. **Firestore → Rules**: zalijepi sadržaj `firestore.rules` → **Publish**. Ovo je obavezno: pravila su jedino što štiti podatke, a ujedno omogućuju dijeljenje.
@@ -121,4 +139,4 @@ Za lokalno testiranje bez prijave otvori `planner.html?local=1`. Podaci se tada 
 
 **Ograničenje**: ako na dva uređaja mijenjaš nešto u istoj sekundi, vrijedi zadnja spremljena verzija. Za osobnu upotrebu to je rijetko. Rješenje bi bila podjela na zasebne dokumente po zadatku.
 
-**Obavijesti kad je Planner zatvoren**: najjednostavnije preko Google Calendar synca, jer događaj s podsjetnikom javlja Google Calendar aplikacija. Bez toga Planner prikazuje podsjetnike kad ga otvoriš ili dok je otvoren.
+**Obavijesti kad je Planner zatvoren**: najjednostavnije preko Google Calendar synca, jer događaj s podsjetnikom javlja Google Calendar aplikacija. Drugi način je vlastiti server, vidi `server/UPUTE.md`. Bez toga Planner prikazuje podsjetnike kad ga otvoriš ili dok je otvoren.

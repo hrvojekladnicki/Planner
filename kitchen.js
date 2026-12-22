@@ -127,7 +127,7 @@ function viewDrinks(r){
   const cnt=k=>all.filter(d=>k==='fav'?m.fav[d.id]:k==='mine'?d.custom:d.cat===k).length;
   const groups=KUI.dtab==='all'&&!q&&!KUI.dsp&&!KUI.dcan?[['koktel'],['topli'],['domace']].map(([k])=>[DCAT[k],list.filter(d=>d.cat===k)]):[[null,list]];
   return`
-  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Dashboard</a><h1>🍸 Kokteli i napitci</h1><p>${all.length} recepata · kućni koktel bar i topli zimski napici.</p></div>
+  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Početna</a><h1>Kokteli i napitci</h1><p>${all.length} recepata · kućni koktel bar i topli zimski napici.</p></div>
     <div class="head-acts"><a class="btn btn-outline" href="#/kokteli/bar">🍾 Moj bar${bc?` <span class="pill">${bc}</span>`:''}</a><a class="btn btn-primary" href="#/kokteli/new">${icon('plus')}Novi napitak</a></div></div>
   <div class="list-tools" style="margin-top:0">
     <div class="seg seg-scroll">
@@ -201,7 +201,7 @@ function viewBar(){
   const near=all.filter(d=>drinkMissing(d).length===1).map(d=>({d,k:drinkMissing(d)[0]}));
   const used=new Set();all.forEach(d=>drinkReq(d).forEach(i=>used.add(i.k)));
   return`
-  <div class="page-head"><div><a class="crumb" href="#/kokteli">${icon('chevL')}Kokteli i napitci</a><h1>🍾 Moj bar</h1><p>Označi što imaš doma — vidjet ćeš što možeš napraviti odmah.</p></div>
+  <div class="page-head"><div><a class="crumb" href="#/kokteli">${icon('chevL')}Kokteli i napitci</a><h1>Moj bar</h1><p>Označi što imaš doma — vidjet ćeš što možeš napraviti odmah.</p></div>
     <div class="head-acts"><button class="btn btn-ghost btn-sm" data-act="barAll" data-v="0">Odznači sve</button></div></div>
   <div class="bar-sum">
     <div class="stat"><div class="ico ico-ok">✓</div><div><div class="num">${can.length}</div><div class="lbl">Možeš napraviti</div></div></div>
@@ -266,8 +266,8 @@ function viewKuharica(r){
   const S={recent:(a,b)=>(b.updated||0)-(a.updated||0),az:(a,b)=>(a.title||'').localeCompare(b.title||'','hr'),made:(a,b)=>(b.made||0)-(a.made||0),rating:(a,b)=>(b.rating||0)-(a.rating||0),quick:(a,b)=>(rTotal(a)||999)-(rTotal(b)||999)};
   list.sort(S[KUI.rsort]||S.recent);
   return`
-  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Dashboard</a><h1>🍳 Kuharica</h1><p>${all.length} ${plural(all.length,'recept','recepta','recepata')} · tvoja osobna kuharica sa slikama.</p></div>
-    <div class="head-acts"><a class="btn btn-outline" href="#/kuharica/new?url=1">${icon('link')}Uvezi s linka</a><a class="btn btn-outline" href="#/kuharica/new?import=1">${icon('wand')}Zalijepi tekst</a><a class="btn btn-primary" href="#/kuharica/new">${icon('plus')}Novi recept</a></div></div>
+  <div class="page-head"><div><a class="crumb" href="#/">${icon('chevL')}Početna</a><h1>Kuharica</h1><p>${all.length} ${plural(all.length,'recept','recepta','recepata')}</p></div>${kitchenTabs('kuharica')}
+    <div class="head-acts">${scanBtn()}<a class="btn btn-outline" href="#/kuharica/new?url=1">${icon('link')}Uvezi s linka</a> <a class="btn btn-outline" href="#/kuharica/new?import=1">${icon('wand')}Zalijepi tekst</a><a class="btn btn-primary" href="#/kuharica/new">${icon('plus')}Novi recept</a></div></div>
   ${!docsLoaded&&!all.length?`<div class="card empty" style="padding:40px"><span class="big">⏳</span>Učitavam recepte…</div>`:!all.length?`
   <section class="card hero-empty"><div><span class="big">👩‍🍳</span><h2>Kuharica je prazna</h2><p>Dodaj prvi recept — upiši ga, zalijepi tekst s weba ili iz poruke (sastojci i koraci se sami prepoznaju), dodaj slike s mobitela.</p>
     <div class="btn-row" style="justify-content:center"><a class="btn btn-primary" href="#/kuharica/new">${icon('plus')}Novi recept</a><a class="btn btn-outline" href="#/kuharica/new?import=1">${icon('wand')}Zalijepi recept</a></div></div></section>`:`
@@ -306,6 +306,7 @@ function viewRecipe(id){
     ${(r.tags||[]).map(x=>`<span class="pill">#${esc(x)}</span>`).join('')}
     <span class="spacer"></span>
     ${steps.length?`<button class="btn btn-week btn-sm" data-act="cookMode" data-id="${esc(r.id)}">${icon('play')}Kuhaj korak po korak</button>`:''}
+    <button class="btn btn-outline btn-sm" data-act="mealPlace" data-id="${esc(r.id)}">${icon('calendar')}Na jelovnik</button>
     <button class="btn btn-ghost btn-sm" data-act="recMade" data-id="${esc(r.id)}">🍳 Skuhao sam</button></div>
   <div class="rgrid2">
     <section class="card ing-card">
@@ -339,7 +340,8 @@ function openRecMenu(id){
     <a class="row" href="#/kuharica/${encodeURIComponent(r.id)}/edit" data-close>${icon('edit')}Uredi</a>
     <button class="row" data-rm="copy">${icon('copy')}Kopiraj kao tekst (za poruku)</button>
     <button class="row" data-rm="share">${icon('ext')}Podijeli…</button>
-    <button class="row" data-rm="todo">${icon('pin')}Planiraj za danas (To Do)</button>
+    <button class="row" data-rm="meal">${icon('calendar')}Stavi na jelovnik</button>
+    <button class="row" data-rm="todo">${icon('pin')}Dodaj na današnji To Do</button>
     <button class="row" data-rm="dup">${icon('layers')}Dupliciraj</button>
     <button class="row" data-rm="print">${icon('note')}Ispiši</button>
     <button class="row" data-rm="del" style="color:var(--urgent)">${icon('trash')}Obriši recept</button></div>`,
@@ -348,6 +350,7 @@ function openRecMenu(id){
       const a=b.dataset.rm;const f=r.servings?cookSt(r.id,r.servings).serv/r.servings:1;closeSheet();
       if(a==='copy')copyText(recipeToText(r,f));
       if(a==='share'){try{await navigator.share({title:r.title,text:recipeToText(r,f)});}catch(e){if(e.name!=='AbortError')copyText(recipeToText(r,f));}}
+      if(a==='meal')openMealPlace(r.id);
       if(a==='todo'){placeOnDate(today(),'🍳 Skuhati: '+r.title,{note:location.origin+location.pathname+'#/kuharica/'+r.id});saveData();toast('Dodano za danas',{label:'Prikaži',fn:()=>go('#/')});}
       if(a==='dup'){const c=JSON.parse(JSON.stringify(r));c.id=uid('r');c.title+=' (kopija)';c.made=0;c.created=0;putDoc(c,{now:true});go('#/kuharica/'+c.id);}
       if(a==='print')setTimeout(()=>window.print(),200);
@@ -433,13 +436,15 @@ function viewRecipeEdit(r,kind){
   <div class="page-head"><div><a class="crumb" href="${back}">${icon('chevL')}${isDrink?'Kokteli i napitci':'Kuharica'}</a><h1>${dr.isNew?(isDrink?'Novi napitak':'Novi recept'):'Uredi'}${d.base?' <small class="pill">tvoja verzija</small>':''}</h1></div>
     <div class="head-acts"><a class="btn btn-ghost" href="${back}" data-act="draftCancel">Odustani</a><button class="btn btn-primary" data-act="draftSave">${icon('check')}Spremi</button></div></div>
   <details class="card import-box" ${imp?'open':''}>
-    <summary>${icon('wand')}<b>Uvezi recept — s linka ili iz teksta</b><small>zalijepi link javne stranice recepta ili cijeli tekst — sastojci, koraci, vremena i slika se sami popune</small></summary>
+    <summary>${icon('wand')}<b>Uvezi recept</b><small>sa slike, s linka ili iz teksta. Sastojci, koraci i vremena popune se sami.</small></summary>
     <div class="card-body">${isDrink?'':`
+      <div class="field" style="margin-bottom:14px"><span class="flabel">Slika recepta</span><div>${scanBtn('btn btn-week')}</div><small class="hint" style="margin-top:4px">Bakina bilježnica, časopis ili zaslon. Do 4 slike za jedan recept.</small></div>
       <div class="field"><label for="impUrl">🔗 Link recepta</label><div class="add-row" style="margin:0"><input class="input" id="impUrl" type="url" data-enter="draftUrl" placeholder="https://www.coolinarika.com/recept/…"><button class="btn btn-week" data-act="draftUrl">${icon('wand')}Uvezi s linka</button></div>
-        <small class="hint" style="margin-top:4px">Stranica se čita preko javnog CORS posrednika (allorigins / corsproxy / r.jina.ai), jer preglednik inače ne smije čitati tuđe stranice.</small></div>
+        <small class="hint" style="margin-top:4px">${srvOn()?'Stranicu čita tvoj server.':'Stranica se čita preko javnog posrednika (allorigins, corsproxy, r.jina.ai).'}</small></div>
       <div class="sec-title" style="margin:14px 0 6px">…ili zalijepi tekst</div>`}<textarea class="input" id="impText" rows="7" placeholder="Palačinke&#10;Za 4 osobe&#10;&#10;Sastojci:&#10;250 g brašna&#10;3 jaja&#10;500 ml mlijeka&#10;prstohvat soli&#10;&#10;Priprema:&#10;1. Sve sastojke izmiješaj u glatko tijesto.&#10;2. Ostavi 20 min da odstoji.&#10;3. Peci na vrućoj tavi."></textarea>
       <div class="btn-row"><button class="btn btn-week btn-sm" data-act="draftImport">${icon('wand')}Raspodijeli u polja</button><small style="color:var(--text-3)">Ništa se ne sprema dok ne klikneš Spremi.</small></div></div>
   </details>
+  ${dr.check&&dr.check.length?`<section class="card tip-card" style="margin:0 0 14px"><div class="card-body"><b>Provjeri prije spremanja</b><ul class="chk-l">${dr.check.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></section>`:''}
   <div class="edit-grid">
     <section class="card"><div class="card-body form-stack">
       <div class="grid2" style="grid-template-columns:76px 1fr">
@@ -497,7 +502,7 @@ function readDraftForm(){
 }
 function draftSave(){
   if(!draft)return;const d=readDraftForm();const kind=draft.kind;
-  if(!d.cover&&(d.images||[]).length)d.cover=d.images[0];
+  if(!d.cover)d.cover=(d.images||[]).find(x=>!(d.scan||[]).includes(x))||''; // slika papira ne postaje naslovna
   if(kind==='recipe'&&d.servings){const c=COOK[d.id];if(c)c.serv=d.servings;}
   putDoc(d,{now:true});draft=null;
   go(kind==='drink'?'#/kokteli/'+encodeURIComponent(d.id):'#/kuharica/'+encodeURIComponent(d.id));toast('Spremljeno ✓');

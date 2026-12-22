@@ -13,6 +13,9 @@ const RI_PROXIES=[
 ];
 async function riFetch(url,{as='text',timeout=14000}={}){
   let lastErr;
+  if(srvOn()&&!url.startsWith('https://r.jina.ai/')){ // vlastiti server prvi, javni posrednici su rezerva
+    try{const x=await srv('GET','/fetch?url='+encodeURIComponent(url),{as,timeout});if(as==='blob'?x.size>2000:x.length>300)return x;}catch(e){lastErr=e;}
+  }
   for(const px of RI_PROXIES){
     const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),timeout);
     try{const r=await fetch(px(url),{signal:ctl.signal,credentials:'omit'});clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);
