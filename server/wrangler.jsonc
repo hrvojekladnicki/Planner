@@ -1,0 +1,31 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "planner-server",
+	"main": "src/index.js",
+	"compatibility_date": "2026-08-01",
+	"workers_dev": true,
+	// svaku minutu provjeri podsjetnike
+	"triggers": {
+		"crons": [
+			"* * * * *"
+		]
+	},
+	// baza se napravi sama kod prve objave (bez database_id)
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "planner-server",
+			"database_id": "19e37e5e-26e8-4bd2-8594-644fa08fe2c1"
+		}
+	],
+	"vars": {
+		"FIREBASE_PROJECT": "planner-96d7c",
+		"APP_ORIGIN": "https://hrvojekladnicki.github.io",
+		"MODEL": "claude-sonnet-5-6",
+		"DAILY_SCANS": "30"
+	},
+	"observability": {
+		"enabled": true
+	}
+	// Tajne (ne pisati ovdje!): npx wrangler secret put ALLOWED_EMAILS, npx wrangler secret put ANTHROPIC_API_KEY
+}
